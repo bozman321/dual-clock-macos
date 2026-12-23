@@ -46,7 +46,7 @@ final class ClockStore: ObservableObject {
     @Published var showLocalPicker: Bool = false
     @Published var showTargetPicker: Bool = false
     @Published var showDatePicker: Bool = false
-    @Published var showOpacityPopover: Bool = false
+    @Published var showMoreMenu: Bool = false
     @Published var citySearchQuery: String = ""
 
     @Published var localCityId: String {

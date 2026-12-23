@@ -129,17 +129,17 @@ struct CityOption: Identifiable, Hashable, Codable {
         case 5..<8:
             return (lang.isEnglish ? "Dawn" : "清晨", "sunrise.fill", false)
         case 8..<12:
-            return (lang.isEnglish ? "Morning" : "上午", "sun.max.fill", false)
+            return (lang.isEnglish ? "AM" : "上午", "sun.max.fill", false)
         case 12..<14:
             return (lang.isEnglish ? "Noon" : "中午", "sun.max.fill", false)
         case 14..<18:
-            return (lang.isEnglish ? "Afternoon" : "下午", "sun.haze.fill", false)
+            return (lang.isEnglish ? "PM" : "下午", "sun.haze.fill", false)
         case 18..<20:
-            return (lang.isEnglish ? "Evening" : "傍晚", "sunset.fill", false)
+            return (lang.isEnglish ? "Eve" : "傍晚", "sunset.fill", false)
         case 20..<23:
             return (lang.isEnglish ? "Night" : "晚上", "moon.fill", true)
         default:
-            return (lang.isEnglish ? "Late Night" : "深夜", "moon.stars.fill", true)
+            return (lang.isEnglish ? "Night" : "深夜", "moon.stars.fill", true)
         }
     }
 
