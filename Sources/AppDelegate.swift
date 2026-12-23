@@ -11,7 +11,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private var toggleWidgetMenuItem: NSMenuItem?
     private var pinModeMenuItem: NSMenuItem?
+    private var swapMenuItem: NSMenuItem?
     private var formatMenuItem: NSMenuItem?
+    private var languageMenuItem: NSMenuItem?
+    private var opacityMenuItem: NSMenuItem?
+    private var resetPosMenuItem: NSMenuItem?
+    private var quitMenuItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -28,6 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.panel.alphaValue = CGFloat(value)
         }
 
+        store.onCompactChanged = { [weak self] in
+            DispatchQueue.main.async {
+                self?.resizePanelToFit(keepTopAnchored: true)
+            }
+        }
+
+        store.onLanguageChanged = { [weak self] in
+            self?.refreshMenuState()
+        }
+
         store.onTick = { [weak self] in
             self?.updateStatusBarTitle()
         }
@@ -37,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func setupPanel() {
-        let initialRect = NSRect(x: 0, y: 0, width: 444, height: 280)
+        let initialRect = NSRect(x: 0, y: 0, width: 454, height: 280)
         panel = FloatingWidgetPanel(contentRect: initialRect)
         panel.delegate = self
 
@@ -45,9 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             store: store,
             onHideRequested: { [weak self] in
                 self?.minimizeToMenuBar()
-            },
-            onLayoutChanged: { [weak self] in
-                self?.resizePanelToFit(keepTopAnchored: true)
             }
         )
 
@@ -98,31 +110,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "左键：显示/隐藏双城时钟小组件 · 右键：打开设置菜单"
         }
 
         let menu = NSMenu()
 
-        let toggleItem = NSMenuItem(title: "隐藏到顶部菜单栏", action: #selector(togglePanel), keyEquivalent: "w")
+        let toggleItem = NSMenuItem(title: "", action: #selector(togglePanel), keyEquivalent: "w")
         toggleItem.target = self
         menu.addItem(toggleItem)
         self.toggleWidgetMenuItem = toggleItem
 
-        let pinItem = NSMenuItem(title: "切换为：贴在桌面", action: #selector(togglePinMode), keyEquivalent: "p")
+        let pinItem = NSMenuItem(title: "", action: #selector(togglePinMode), keyEquivalent: "p")
         pinItem.target = self
         menu.addItem(pinItem)
         self.pinModeMenuItem = pinItem
 
-        let swapItem = NSMenuItem(title: "互换两地城市", action: #selector(swapCities), keyEquivalent: "s")
+        let swapItem = NSMenuItem(title: "", action: #selector(swapCities), keyEquivalent: "s")
         swapItem.target = self
         menu.addItem(swapItem)
+        self.swapMenuItem = swapItem
 
-        let formatItem = NSMenuItem(title: "切换 12/24 小时制", action: #selector(toggleHourFormat), keyEquivalent: "t")
+        let formatItem = NSMenuItem(title: "", action: #selector(toggleHourFormat), keyEquivalent: "t")
         formatItem.target = self
         menu.addItem(formatItem)
         self.formatMenuItem = formatItem
 
-        let opacityParent = NSMenuItem(title: "窗口透明度", action: nil, keyEquivalent: "")
+        let langItem = NSMenuItem(title: "", action: #selector(toggleLanguage), keyEquivalent: "l")
+        langItem.target = self
+        menu.addItem(langItem)
+        self.languageMenuItem = langItem
+
+        let opacityParent = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         let opacitySubmenu = NSMenu()
         for pct in [100, 85, 70, 55, 40] {
             let item = NSMenuItem(title: "\(pct)%", action: #selector(setOpacityFromMenu(_:)), keyEquivalent: "")
@@ -132,18 +149,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         opacityParent.submenu = opacitySubmenu
         menu.addItem(opacityParent)
+        self.opacityMenuItem = opacityParent
 
         menu.addItem(NSMenuItem.separator())
 
-        let resetPosItem = NSMenuItem(title: "重置小组件位置到右上角", action: #selector(resetPosition), keyEquivalent: "")
+        let resetPosItem = NSMenuItem(title: "", action: #selector(resetPosition), keyEquivalent: "")
         resetPosItem.target = self
         menu.addItem(resetPosItem)
+        self.resetPosMenuItem = resetPosItem
 
         menu.addItem(NSMenuItem.separator())
 
-        let quitItem = NSMenuItem(title: "退出双城时钟", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
+        self.quitMenuItem = quitItem
 
         self.contextMenu = menu
     }
@@ -169,9 +189,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func refreshMenuState() {
         let isVisible = panel?.isVisible ?? false
-        toggleWidgetMenuItem?.title = isVisible ? "最小化到顶部菜单栏" : "显示桌面小组件"
-        pinModeMenuItem?.title = store.pinMode == .floating ? "切换为：贴在桌面（不遮挡窗口）" : "切换为：悬浮置顶"
-        formatMenuItem?.title = store.use24Hour ? "切换为 12 小时制 (AM/PM)" : "切换为 24 小时制"
+        let isEN = store.language.isEnglish
+
+        statusItem?.button?.toolTip = isEN
+            ? "Left-click: Show/Hide DualClock · Right-click: Settings"
+            : "左键：显示/隐藏双城时钟小组件 · 右键：打开设置菜单"
+
+        toggleWidgetMenuItem?.title = isVisible
+            ? (isEN ? "Minimize to Menu Bar" : "最小化到顶部菜单栏")
+            : (isEN ? "Show Desktop Widget" : "显示桌面小组件")
+
+        pinModeMenuItem?.title = store.pinMode == .floating
+            ? (isEN ? "Switch to: Stick to Desktop" : "切换为：贴在桌面（不遮挡窗口）")
+            : (isEN ? "Switch to: Always on Top" : "切换为：悬浮置顶")
+
+        swapMenuItem?.title = isEN ? "Swap Cities" : "互换两地城市"
+
+        formatMenuItem?.title = store.use24Hour
+            ? (isEN ? "Switch to 12-Hour (AM/PM)" : "切换为 12 小时制 (AM/PM)")
+            : (isEN ? "Switch to 24-Hour" : "切换为 24 小时制")
+
+        languageMenuItem?.title = isEN ? "切换为中文 (Chinese)" : "Switch to English"
+        opacityMenuItem?.title = isEN ? "Window Opacity" : "窗口透明度"
+        resetPosMenuItem?.title = isEN ? "Reset Position to Top-Right" : "重置小组件位置到右上角"
+        quitMenuItem?.title = isEN ? "Quit DualClock" : "退出双城时钟"
     }
 
     @objc private func togglePanel() {
@@ -198,6 +239,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func toggleHourFormat() {
         store.use24Hour.toggle()
         updateStatusBarTitle()
+        refreshMenuState()
+    }
+
+    @objc private func toggleLanguage() {
+        store.language = store.language.toggled
         refreshMenuState()
     }
 

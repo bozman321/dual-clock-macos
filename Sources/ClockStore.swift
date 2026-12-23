@@ -6,7 +6,14 @@ enum WindowPinMode: String, CaseIterable {
     case desktop = "desktop"
     case normal = "normal"
 
-    var label: String {
+    func label(lang: AppLanguage) -> String {
+        if lang.isEnglish {
+            switch self {
+            case .floating: return "Always on Top"
+            case .desktop: return "Stick to Desktop"
+            case .normal: return "Normal Window"
+            }
+        }
         switch self {
         case .floating: return "悬浮置顶"
         case .desktop: return "贴在桌面"
@@ -52,7 +59,16 @@ final class ClockStore: ObservableObject {
         didSet { UserDefaults.standard.set(use24Hour, forKey: "DualClock.use24Hour") }
     }
     @Published var isCompact: Bool {
-        didSet { UserDefaults.standard.set(isCompact, forKey: "DualClock.isCompact") }
+        didSet {
+            UserDefaults.standard.set(isCompact, forKey: "DualClock.isCompact")
+            onCompactChanged?()
+        }
+    }
+    @Published var language: AppLanguage {
+        didSet {
+            UserDefaults.standard.set(language.rawValue, forKey: "DualClock.language")
+            onLanguageChanged?()
+        }
     }
     @Published var pinMode: WindowPinMode {
         didSet {
@@ -70,6 +86,8 @@ final class ClockStore: ObservableObject {
 
     var onPinModeChanged: ((WindowPinMode) -> Void)?
     var onOpacityChanged: ((Double) -> Void)?
+    var onCompactChanged: (() -> Void)?
+    var onLanguageChanged: (() -> Void)?
     var onTick: (() -> Void)?
 
     private var timer: Timer?
@@ -100,6 +118,12 @@ final class ClockStore: ObservableObject {
         self.targetCityId = defaults.string(forKey: "DualClock.targetCityId") ?? "Asia/Shanghai"
         self.use24Hour = defaults.object(forKey: "DualClock.use24Hour") as? Bool ?? true
         self.isCompact = defaults.object(forKey: "DualClock.isCompact") as? Bool ?? false
+        if let rawLang = defaults.string(forKey: "DualClock.language"),
+           let lang = AppLanguage(rawValue: rawLang) {
+            self.language = lang
+        } else {
+            self.language = .zh
+        }
         if let raw = defaults.string(forKey: "DualClock.pinMode"),
            let mode = WindowPinMode(rawValue: raw) {
             self.pinMode = mode

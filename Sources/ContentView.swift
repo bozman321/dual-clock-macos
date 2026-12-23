@@ -23,7 +23,9 @@ struct VisualEffectBackground: NSViewRepresentable {
 struct ContentView: View {
     @ObservedObject var store: ClockStore
     var onHideRequested: () -> Void
-    var onLayoutChanged: () -> Void
+
+    private var lang: AppLanguage { store.language }
+    private var isEN: Bool { lang.isEnglish }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -31,11 +33,12 @@ struct ContentView: View {
 
             HStack(spacing: 10) {
                 CityClockCard(
-                    roleLabel: "当地",
+                    roleLabel: isEN ? "Local" : "当地",
                     city: store.localCity,
                     date: store.activeDate,
                     use24Hour: store.use24Hour,
                     showSeconds: !store.isCustomTime,
+                    lang: lang,
                     relativeDay: nil,
                     isAccent: false,
                     onSelectCity: {
@@ -46,22 +49,24 @@ struct ContentView: View {
                 )
                 .popover(isPresented: $store.showLocalPicker, arrowEdge: .bottom) {
                     CityPickerPopover(
-                        title: "选择当地城市",
+                        title: isEN ? "Select Local City" : "选择当地城市",
                         selectedCityId: $store.localCityId,
                         query: $store.citySearchQuery,
                         referenceDate: store.activeDate,
                         use24Hour: store.use24Hour,
+                        lang: lang,
                         onDismiss: { store.showLocalPicker = false }
                     )
                 }
 
                 CityClockCard(
-                    roleLabel: "目标",
+                    roleLabel: isEN ? "Target" : "目标",
                     city: store.targetCity,
                     date: store.activeDate,
                     use24Hour: store.use24Hour,
                     showSeconds: !store.isCustomTime,
-                    relativeDay: store.targetCity.relativeDayInfo(for: store.activeDate, comparedTo: store.localCity),
+                    lang: lang,
+                    relativeDay: store.targetCity.relativeDayInfo(for: store.activeDate, comparedTo: store.localCity, lang: lang),
                     isAccent: true,
                     onSelectCity: {
                         store.citySearchQuery = ""
@@ -71,11 +76,12 @@ struct ContentView: View {
                 )
                 .popover(isPresented: $store.showTargetPicker, arrowEdge: .bottom) {
                     CityPickerPopover(
-                        title: "选择目标城市",
+                        title: isEN ? "Select Target City" : "选择目标城市",
                         selectedCityId: $store.targetCityId,
                         query: $store.citySearchQuery,
                         referenceDate: store.activeDate,
                         use24Hour: store.use24Hour,
+                        lang: lang,
                         onDismiss: { store.showTargetPicker = false }
                     )
                 }
@@ -86,7 +92,7 @@ struct ContentView: View {
             }
         }
         .padding(14)
-        .frame(width: 444)
+        .frame(width: 454)
         .fixedSize(horizontal: true, vertical: true)
         .background(
             ZStack {
@@ -100,21 +106,16 @@ struct ContentView: View {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
         )
-        .onChange(of: store.isCompact) { _ in
-            DispatchQueue.main.async {
-                onLayoutChanged()
-            }
-        }
     }
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             // Live / Custom status indicator
             HStack(spacing: 5) {
                 Circle()
                     .fill(store.isCustomTime ? Color.orange : Color.green)
                     .frame(width: 7, height: 7)
-                Text(store.isCustomTime ? "换算中" : "实时")
+                Text(store.isCustomTime ? (isEN ? "Preview" : "换算中") : (isEN ? "Live" : "实时"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(store.isCustomTime ? .orange : .secondary)
             }
@@ -127,8 +128,8 @@ struct ContentView: View {
             .fixedSize()
 
             // Offset summary
-            Text(store.targetCity.offsetDifferenceText(comparedTo: store.localCity, at: store.activeDate))
-                .font(.system(size: 11.5, weight: .medium))
+            Text(store.targetCity.offsetDifferenceText(comparedTo: store.localCity, at: store.activeDate, lang: lang))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -136,10 +137,10 @@ struct ContentView: View {
             Spacer(minLength: 4)
 
             // Action buttons
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 HeaderIconButton(
                     systemName: "arrow.left.arrow.right",
-                    helpText: "互换两地城市"
+                    helpText: isEN ? "Swap Cities" : "互换两地城市"
                 ) {
                     store.swapCities()
                 }
@@ -150,27 +151,44 @@ struct ContentView: View {
                     Text(store.use24Hour ? "24H" : "12H")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundColor(.secondary)
+                        .padding(.horizontal, 5)
+                        .frame(height: 22)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.07)))
+                }
+                .buttonStyle(.plain)
+                .help(isEN ? "Toggle 24-Hour / 12-Hour Format" : "切换 24 小时制 / 12 小时制")
+
+                Button {
+                    store.language = store.language.toggled
+                } label: {
+                    Text(store.language.toggleLabel)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(.secondary)
                         .padding(.horizontal, 6)
                         .frame(height: 22)
                         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.07)))
                 }
                 .buttonStyle(.plain)
-                .help("切换 24 小时制 / 12 小时制")
+                .help(isEN ? "Switch to Chinese (中文)" : "切换为英文 (English)")
 
                 HeaderIconButton(
                     systemName: "circle.lefthalf.filled",
-                    helpText: "调节窗口透明度（当前 \(Int((store.windowOpacity * 100).rounded()))%）",
+                    helpText: isEN
+                        ? "Window Opacity (\(Int((store.windowOpacity * 100).rounded()))%)"
+                        : "调节窗口透明度（当前 \(Int((store.windowOpacity * 100).rounded()))%）",
                     isHighlighted: store.windowOpacity < 0.98
                 ) {
                     store.showOpacityPopover.toggle()
                 }
                 .popover(isPresented: $store.showOpacityPopover, arrowEdge: .bottom) {
-                    OpacityPickerPopover(opacity: $store.windowOpacity)
+                    OpacityPickerPopover(opacity: $store.windowOpacity, lang: lang)
                 }
 
                 HeaderIconButton(
                     systemName: store.pinMode.icon,
-                    helpText: "当前：\(store.pinMode.label)（点击切换置顶/贴桌面）",
+                    helpText: isEN
+                        ? "Mode: \(store.pinMode.label(lang: lang)) (Click to toggle)"
+                        : "当前：\(store.pinMode.label(lang: lang))（点击切换置顶/贴桌面）",
                     isHighlighted: store.pinMode == .floating
                 ) {
                     store.pinMode = store.pinMode.next
@@ -178,14 +196,18 @@ struct ContentView: View {
 
                 HeaderIconButton(
                     systemName: store.isCompact ? "chevron.down" : "chevron.up",
-                    helpText: store.isCompact ? "展开时间换算条" : "收起为精简双时钟"
+                    helpText: store.isCompact
+                        ? (isEN ? "Expand Converter" : "展开时间换算条")
+                        : (isEN ? "Collapse to Compact Clock" : "收起为精简双时钟")
                 ) {
                     store.isCompact.toggle()
                 }
 
                 HeaderIconButton(
                     systemName: "arrow.up.to.line.compact",
-                    helpText: "最小化到顶部菜单栏（点击顶栏时间可随时恢复）"
+                    helpText: isEN
+                        ? "Minimize to Menu Bar (Click menu bar clock to restore)"
+                        : "最小化到顶部菜单栏（点击顶栏时间可随时恢复）"
                 ) {
                     onHideRequested()
                 }
@@ -196,11 +218,17 @@ struct ContentView: View {
     private var converterPanel: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                Text("拖动或选择「\(store.localCity.nameCN)」时间，看「\(store.targetCity.nameCN)」对应时间")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
+                Text(
+                    isEN
+                        ? "Pick \(store.localCity.nameEN) time to see \(store.targetCity.nameEN)"
+                        : "拖动或选择「\(store.localCity.nameCN)」时间，看「\(store.targetCity.nameCN)」对应时间"
+                )
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+
                 Spacer(minLength: 4)
+
                 if store.isCustomTime {
                     Button {
                         store.resetToNow()
@@ -208,7 +236,7 @@ struct ContentView: View {
                         HStack(spacing: 3) {
                             Image(systemName: "arrow.counterclockwise")
                                 .font(.system(size: 9, weight: .bold))
-                            Text("回到现在")
+                            Text(isEN ? "Now" : "回到现在")
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundColor(.white)
@@ -221,7 +249,6 @@ struct ContentView: View {
                 }
             }
 
-            // Clean day/night indicator bar separated from native Slider (avoids macOS 26 Liquid Glass overlap)
             VStack(spacing: 4) {
                 LinearGradient(
                     colors: [
@@ -262,12 +289,11 @@ struct ContentView: View {
                 .foregroundColor(.secondary.opacity(0.85))
             }
 
-            // Quick step buttons + Exact Date/Time Picker
             HStack(spacing: 6) {
-                QuickStepButton(title: "前一天") { store.shiftDays(-1) }
+                QuickStepButton(title: isEN ? "-1d" : "前一天") { store.shiftDays(-1) }
                 QuickStepButton(title: "-1h") { store.shiftMinutes(-60) }
                 QuickStepButton(title: "+1h") { store.shiftMinutes(60) }
-                QuickStepButton(title: "后一天") { store.shiftDays(1) }
+                QuickStepButton(title: isEN ? "+1d" : "后一天") { store.shiftDays(1) }
 
                 Spacer(minLength: 4)
 
@@ -277,7 +303,7 @@ struct ContentView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "calendar.badge.clock")
                             .font(.system(size: 11))
-                        Text("精确选时间")
+                        Text(isEN ? "Pick Date" : "精确选时间")
                             .font(.system(size: 11, weight: .medium))
                     }
                     .foregroundColor(.primary)
@@ -309,16 +335,16 @@ struct CityClockCard: View {
     let date: Date
     let use24Hour: Bool
     let showSeconds: Bool
+    let lang: AppLanguage
     let relativeDay: (text: String, delta: Int)?
     let isAccent: Bool
     let onSelectCity: () -> Void
     let onTapTime: (() -> Void)?
 
     var body: some View {
-        let dayInfo = city.timeOfDayInfo(for: date)
+        let dayInfo = city.timeOfDayInfo(for: date, lang: lang)
 
         VStack(alignment: .leading, spacing: 8) {
-            // Top row: role + city picker + day/night pill
             HStack(spacing: 5) {
                 Text(roleLabel)
                     .font(.system(size: 10, weight: .semibold))
@@ -333,8 +359,8 @@ struct CityClockCard: View {
 
                 Button(action: onSelectCity) {
                     HStack(spacing: 3) {
-                        Text(city.nameCN)
-                            .font(.system(size: 13.5, weight: .semibold))
+                        Text(city.displayName(lang: lang))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(.primary)
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
@@ -343,7 +369,7 @@ struct CityClockCard: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .help("点击切换城市")
+                .help(lang.isEnglish ? "Click to change city" : "点击切换城市")
 
                 Spacer(minLength: 2)
 
@@ -358,7 +384,6 @@ struct CityClockCard: View {
                 .fixedSize()
             }
 
-            // Main clock digits
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(city.formattedHourMinute(for: date, use24Hour: use24Hour))
                     .font(.system(size: 36, weight: .bold, design: .rounded))
@@ -390,9 +415,8 @@ struct CityClockCard: View {
                 onTapTime?()
             }
 
-            // Date + timezone / relative day badge
             HStack(spacing: 5) {
-                Text(city.formattedDateAndWeekday(for: date))
+                Text(city.formattedDateAndWeekday(for: date, lang: lang))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
@@ -490,6 +514,7 @@ struct CityPickerPopover: View {
     @Binding var query: String
     let referenceDate: Date
     let use24Hour: Bool
+    let lang: AppLanguage
     let onDismiss: () -> Void
 
     private var filteredCities: [CityOption] {
@@ -499,7 +524,8 @@ struct CityPickerPopover: View {
             $0.nameCN.localizedCaseInsensitiveContains(trimmed)
                 || $0.nameEN.localizedCaseInsensitiveContains(trimmed)
                 || $0.shortCode.localizedCaseInsensitiveContains(trimmed)
-                || $0.region.localizedCaseInsensitiveContains(trimmed)
+                || $0.regionCN.localizedCaseInsensitiveContains(trimmed)
+                || $0.regionEN.localizedCaseInsensitiveContains(trimmed)
         }
     }
 
@@ -511,9 +537,12 @@ struct CityPickerPopover: View {
                 Spacer()
             }
 
-            TextField("搜索城市（中文 / 英文 / 简写）", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
+            TextField(
+                lang.isEnglish ? "Search city (Name / Code)" : "搜索城市（中文 / 英文 / 简写）",
+                text: $query
+            )
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.small)
 
             ScrollView {
                 LazyVStack(spacing: 3) {
@@ -526,13 +555,13 @@ struct CityPickerPopover: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {
                                     HStack(spacing: 5) {
-                                        Text(city.nameCN)
+                                        Text(city.displayName(lang: lang))
                                             .font(.system(size: 12.5, weight: isSelected ? .bold : .medium))
-                                        Text(city.nameEN)
+                                        Text(city.secondaryName(lang: lang))
                                             .font(.system(size: 10.5))
                                             .foregroundColor(.secondary)
                                     }
-                                    Text("\(city.region) · \(city.tzAbbreviation(for: referenceDate))")
+                                    Text("\(city.regionName(lang: lang)) · \(city.tzAbbreviation(for: referenceDate))")
                                         .font(.system(size: 10))
                                         .foregroundColor(.secondary)
                                 }
@@ -565,12 +594,13 @@ struct CityPickerPopover: View {
             .frame(height: 240)
         }
         .padding(12)
-        .frame(width: 260)
+        .frame(width: 265)
     }
 }
 
 struct OpacityPickerPopover: View {
     @Binding var opacity: Double
+    let lang: AppLanguage
 
     private let presets: [(String, Double)] = [
         ("50%", 0.50),
@@ -582,7 +612,7 @@ struct OpacityPickerPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("窗口透明度")
+                Text(lang.isEnglish ? "Window Opacity" : "窗口透明度")
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
                 Text("\(Int((opacity * 100).rounded()))%")
@@ -623,10 +653,17 @@ struct ExactTimePickerPopover: View {
     @ObservedObject var store: ClockStore
     let onClose: () -> Void
 
+    private var lang: AppLanguage { store.language }
+    private var isEN: Bool { lang.isEnglish }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("选择「\(store.localCity.nameCN)」具体日期与时间")
-                .font(.system(size: 12, weight: .semibold))
+            Text(
+                isEN
+                    ? "Pick date & time in \(store.localCity.nameEN)"
+                    : "选择「\(store.localCity.nameCN)」具体日期与时间"
+            )
+            .font(.system(size: 12, weight: .semibold))
 
             DatePicker(
                 "",
@@ -644,15 +681,20 @@ struct ExactTimePickerPopover: View {
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("对应「\(store.targetCity.nameCN)」时间")
-                        .font(.system(size: 10.5))
-                        .foregroundColor(.secondary)
-                    Text("\(store.targetCity.formattedDateAndWeekday(for: store.activeDate)) \(store.targetCity.formattedHourMinute(for: store.activeDate, use24Hour: store.use24Hour))")
+                    Text(
+                        isEN
+                            ? "Time in \(store.targetCity.nameEN)"
+                            : "对应「\(store.targetCity.nameCN)」时间"
+                    )
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+
+                    Text("\(store.targetCity.formattedDateAndWeekday(for: store.activeDate, lang: lang)) \(store.targetCity.formattedHourMinute(for: store.activeDate, use24Hour: store.use24Hour))")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundColor(.accentColor)
                 }
                 Spacer()
-                Button("完成") {
+                Button(isEN ? "Done" : "完成") {
                     onClose()
                 }
                 .buttonStyle(.borderedProminent)
