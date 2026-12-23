@@ -90,6 +90,10 @@ struct ContentView: View {
             if !store.isCompact {
                 converterPanel
             }
+
+            if store.showMoreMenu {
+                MoreSettingsDrawer(store: store)
+            }
         }
         .padding(14)
         .frame(width: 454)
@@ -136,7 +140,7 @@ struct ContentView: View {
 
             Spacer(minLength: 4)
 
-            // Action buttons (clean 3-button layout; settings consolidated into •••)
+            // Action buttons (clean 3-button layout; settings expand cleanly below without covering clocks)
             HStack(spacing: 5) {
                 HeaderIconButton(
                     systemName: "ellipsis",
@@ -144,9 +148,6 @@ struct ContentView: View {
                     isHighlighted: store.showMoreMenu
                 ) {
                     store.showMoreMenu.toggle()
-                }
-                .popover(isPresented: $store.showMoreMenu, arrowEdge: .bottom) {
-                    MoreSettingsPopover(store: store)
                 }
 
                 HeaderIconButton(
@@ -553,7 +554,7 @@ struct CityPickerPopover: View {
     }
 }
 
-struct MoreSettingsPopover: View {
+struct MoreSettingsDrawer: View {
     @ObservedObject var store: ClockStore
 
     private var isEN: Bool { store.language.isEnglish }
@@ -565,34 +566,50 @@ struct MoreSettingsPopover: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Quick action: Swap Cities
-            Button {
-                store.swapCities()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundColor(.accentColor)
-                    Text(isEN ? "Swap Local & Target Cities" : "互换当地与目标城市")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.primary)
-                    Spacer()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(isEN ? "Quick Settings" : "快捷设置")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.secondary)
+                Spacer()
+                Button {
+                    store.swapCities()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(isEN ? "Swap Cities" : "互换两地")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundColor(.accentColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule().fill(Color.accentColor.opacity(0.14))
+                    )
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
-                )
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
 
-            // Time Format + Language row
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(isEN ? "Time Format" : "时间格式")
+                Button {
+                    store.showMoreMenu = false
+                } label: {
+                    Text(isEN ? "Done" : "收起")
                         .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(Color.primary.opacity(0.07))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Row 1: Time Format + Language + Window Layer
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isEN ? "Format" : "时间制")
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
                     HStack(spacing: 4) {
                         SegmentPill(title: "24H", isSelected: store.use24Hour) {
@@ -603,10 +620,11 @@ struct MoreSettingsPopover: View {
                         }
                     }
                 }
+                .frame(width: 96)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(isEN ? "Language" : "界面语言")
-                        .font(.system(size: 11, weight: .medium))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isEN ? "Language" : "语言")
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
                     HStack(spacing: 4) {
                         SegmentPill(title: "中文", isSelected: store.language == .zh) {
@@ -617,58 +635,71 @@ struct MoreSettingsPopover: View {
                         }
                     }
                 }
-            }
+                .frame(width: 96)
 
-            // Window Pin Mode
-            VStack(alignment: .leading, spacing: 5) {
-                Text(isEN ? "Window Layer" : "窗口显示层级")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.secondary)
-                HStack(spacing: 6) {
-                    SegmentPill(
-                        title: isEN ? "Always on Top" : "悬浮置顶",
-                        isSelected: store.pinMode == .floating
-                    ) {
-                        store.pinMode = .floating
-                    }
-                    SegmentPill(
-                        title: isEN ? "Stick to Desktop" : "贴在桌面",
-                        isSelected: store.pinMode == .desktop
-                    ) {
-                        store.pinMode = .desktop
-                    }
-                }
-            }
-
-            Divider()
-
-            // Opacity slider + presets
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(isEN ? "Window Opacity" : "窗口透明度")
-                        .font(.system(size: 11, weight: .medium))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isEN ? "Layer" : "窗口层级")
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundColor(.secondary)
-                    Spacer()
-                    Text("\(Int((store.windowOpacity * 100).rounded()))%")
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(.accentColor)
-                }
-
-                Slider(value: $store.windowOpacity, in: 0.35...1.0, step: 0.01)
-                    .controlSize(.small)
-
-                HStack(spacing: 5) {
-                    ForEach(opacityPresets, id: \.0) { label, value in
-                        SegmentPill(title: label, isSelected: abs(store.windowOpacity - value) < 0.03) {
-                            store.windowOpacity = value
+                    HStack(spacing: 4) {
+                        SegmentPill(
+                            title: isEN ? "Top" : "置顶",
+                            isSelected: store.pinMode == .floating
+                        ) {
+                            store.pinMode = .floating
+                        }
+                        SegmentPill(
+                            title: isEN ? "Desktop" : "贴桌面",
+                            isSelected: store.pinMode == .desktop
+                        ) {
+                            store.pinMode = .desktop
                         }
                     }
                 }
             }
+
+            // Row 2: Opacity slider + presets
+            HStack(spacing: 8) {
+                Text(isEN ? "Opacity" : "透明度")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .fixedSize()
+
+                Slider(value: $store.windowOpacity, in: 0.35...1.0, step: 0.01)
+                    .controlSize(.small)
+
+                Text("\(Int((store.windowOpacity * 100).rounded()))%")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundColor(.accentColor)
+                    .frame(width: 34, alignment: .trailing)
+
+                HStack(spacing: 3) {
+                    ForEach(opacityPresets, id: \.0) { label, value in
+                        let isSelected = abs(store.windowOpacity - value) < 0.03
+                        Button {
+                            store.windowOpacity = value
+                        } label: {
+                            Text(label)
+                                .font(.system(size: 10, weight: isSelected ? .bold : .medium, design: .rounded))
+                                .foregroundColor(isSelected ? .white : .secondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.07))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
-        .padding(12)
-        .frame(width: 248)
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(Color.primary.opacity(0.05))
+        )
     }
 }
 
